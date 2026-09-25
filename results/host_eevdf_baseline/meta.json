@@ -1,0 +1,45 @@
+{
+ "time": "2026-09-25T01:24:41",
+ "kernel": "6.18.44-fc-v37",
+ "cpu_model": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+ "nproc": 4,
+ "repo_commit": "a8ecc1f241f33ff33a3821ea3e3ae9a15718bcbd",
+ "llama_server_version": "0.00.000.484 I srv  llama_server: initializing ...\nversion: 0.5.0-dev (build 1, commit cdc0642)\nbuilt with GNU 13.3.0 for Linux x86_64",
+ "gpu": null,
+ "sched_autogroup": "1",
+ "args": {
+  "model": "models/synthetic-qwen2.5-0.5b-q4_k_m.gguf",
+  "out": "results/host_eevdf_baseline",
+  "schedulers": [
+   "eevdf",
+   "eevdf_nice"
+  ],
+  "scenarios": [
+   "single",
+   "multi",
+   "interference"
+  ],
+  "reps": 3,
+  "seed": 1,
+  "requests": 6,
+  "requests_multi": 12,
+  "concurrency": 4,
+  "rate": null,
+  "prompt_tokens": 128,
+  "max_tokens": 32,
+  "warmup": 2,
+  "llama_server": "/home/user/linux_sched_ext_llm-reasonning-reserch/third_party/llama.cpp/build/bin/llama-server",
+  "llama_src": "/home/user/linux_sched_ext_llm-reasonning-reserch/third_party/llama.cpp",
+  "threads": 4,
+  "ctx": 4096,
+  "parallel": 4,
+  "ngl": 0,
+  "port": 8080,
+  "bg": "stress",
+  "bg_jobs": null,
+  "bg_warmup": 2.0,
+  "scx_bin": "/home/user/linux_sched_ext_llm-reasonning-reserch/scheds/build/scx_llm",
+  "scx_args": "",
+  "cooldown": 2.0
+ }
+}

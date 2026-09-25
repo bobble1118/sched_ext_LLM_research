@@ -1,0 +1,145 @@
+[scx_llm] + tgid 115 (python3)
+[scx_llm] attached: mode=llm slice=5000us lag=20000us locality=1 preempt=1 cpus=4
+[scx_llm] + tgid 322 (llama-server)
+[scx_llm] runs llm=634 bg=431 | preempt local=0 remote=0 guard=0 | migr llm=3 bg=12 | kick_idle=4
+[scx_llm]   llm cpu=  54.8% wait n=634      avg=   144.3us p50<=   131.1us p99<=   1048.6us
+[scx_llm]   bg  cpu=  18.8% wait n=431      avg=   241.4us p50<=   262.1us p99<=   2097.2us
+[scx_llm] runs llm=466 bg=338 | preempt local=0 remote=0 guard=0 | migr llm=9 bg=25 | kick_idle=2
+[scx_llm]   llm cpu=  52.9% wait n=466      avg=   134.9us p50<=   131.1us p99<=   1048.6us
+[scx_llm]   bg  cpu=   7.1% wait n=338      avg=   148.5us p50<=   131.1us p99<=   1048.6us
+[scx_llm] runs llm=352 bg=273 | preempt local=1 remote=1 guard=0 | migr llm=16 bg=16 | kick_idle=3
+[scx_llm]   llm cpu= 112.5% wait n=352      avg=   126.8us p50<=   131.1us p99<=   1048.6us
+[scx_llm]   bg  cpu=   8.9% wait n=273      avg=   264.8us p50<=   262.1us p99<=   8388.6us
+[scx_llm] runs llm=95 bg=109 | preempt local=0 remote=2 guard=0 | migr llm=38 bg=13 | kick_idle=3
+[scx_llm]   llm cpu= 187.8% wait n=95       avg=   883.6us p50<=   524.3us p99<=   8388.6us
+[scx_llm]   bg  cpu=   5.5% wait n=109      avg=   913.4us p50<=   262.1us p99<=  16777.2us
+[scx_llm] runs llm=211 bg=128 | preempt local=8 remote=30 guard=0 | migr llm=99 bg=73 | kick_idle=5
+[scx_llm]   llm cpu= 363.8% wait n=211      avg=   801.1us p50<=   524.3us p99<=   8388.6us
+[scx_llm]   bg  cpu=   5.9% wait n=128      avg=  3370.6us p50<=  2097.2us p99<=  33554.4us
+[scx_llm] runs llm=103 bg=67 | preempt local=0 remote=19 guard=0 | migr llm=46 bg=49 | kick_idle=1
+[scx_llm]   llm cpu= 395.2% wait n=103      avg=  1008.9us p50<=   524.3us p99<=   8388.6us
+[scx_llm]   bg  cpu=   5.9% wait n=67       avg=  4388.2us p50<=  4194.3us p99<=  33554.4us
+[scx_llm] runs llm=213 bg=64 | preempt local=0 remote=30 guard=0 | migr llm=130 bg=45 | kick_idle=1
+[scx_llm]   llm cpu= 394.9% wait n=213      avg=  1534.6us p50<=  1048.6us p99<=   8388.6us
+[scx_llm]   bg  cpu=   5.8% wait n=64       avg=  5268.5us p50<=  8388.6us p99<=  33554.4us
+[scx_llm] runs llm=209 bg=68 | preempt local=0 remote=21 guard=0 | migr llm=116 bg=48 | kick_idle=2
+[scx_llm]   llm cpu= 397.0% wait n=209      avg=  1554.0us p50<=  1048.6us p99<=   8388.6us
+[scx_llm]   bg  cpu=   5.8% wait n=68       avg=  4986.5us p50<=  4194.3us p99<=  33554.4us
+[scx_llm] runs llm=238 bg=99 | preempt local=0 remote=40 guard=6 | migr llm=159 bg=72 | kick_idle=2
+[scx_llm]   llm cpu= 391.2% wait n=238      avg=   994.0us p50<=   524.3us p99<=   8388.6us
+[scx_llm]   bg  cpu=   6.8% wait n=99       avg=  6903.2us p50<=  8388.6us p99<=  33554.4us
+[scx_llm] runs llm=133 bg=55 | preempt local=1 remote=14 guard=0 | migr llm=66 bg=39 | kick_idle=1
+[scx_llm]   llm cpu= 387.5% wait n=133      avg=  1431.5us p50<=   524.3us p99<=   8388.6us
+[scx_llm]   bg  cpu=   4.6% wait n=55       avg=  4600.3us p50<=  8388.6us p99<=  16777.2us
+[scx_llm] runs llm=209 bg=64 | preempt local=0 remote=22 guard=0 | migr llm=107 bg=46 | kick_idle=0
+[scx_llm]   llm cpu= 388.2% wait n=209      avg=  1547.2us p50<=   524.3us p99<=   8388.6us
+[scx_llm]   bg  cpu=   5.5% wait n=64       avg=  4826.3us p50<=  4194.3us p99<=  33554.4us
+[scx_llm] runs llm=225 bg=355 | preempt local=18 remote=38 guard=0 | migr llm=135 bg=93 | kick_idle=4
+[scx_llm]   llm cpu= 373.6% wait n=225      avg=  1124.7us p50<=   524.3us p99<=   8388.6us
+[scx_llm]   bg  cpu=  19.9% wait n=355      avg=  1460.4us p50<=   524.3us p99<=  16777.2us
+[scx_llm] runs llm=2 bg=355 | preempt local=1 remote=1 guard=0 | migr llm=0 bg=44 | kick_idle=3
+[scx_llm]   llm cpu=  23.8% wait n=2        avg=   240.0us p50<=   131.1us p99<=    524.3us
+[scx_llm]   bg  cpu= 262.0% wait n=355      avg=   579.4us p50<=   262.1us p99<=   8388.6us
+[scx_llm] runs llm=17 bg=173 | preempt local=2 remote=15 guard=0 | migr llm=15 bg=117 | kick_idle=1
+[scx_llm]   llm cpu=  19.6% wait n=17       avg=   272.6us p50<=   524.3us p99<=    524.3us
+[scx_llm]   bg  cpu= 388.8% wait n=173      avg=  2588.2us p50<=  2097.2us p99<=  16777.2us
+[scx_llm] runs llm=608 bg=402 | preempt local=20 remote=455 guard=4 | migr llm=534 bg=273 | kick_idle=0
+[scx_llm]   llm cpu= 309.9% wait n=608      avg=  1238.8us p50<=   524.3us p99<=   8388.6us
+[scx_llm]   bg  cpu=  86.7% wait n=402      avg= 10026.1us p50<= 16777.2us p99<=  33554.4us
+[scx_llm] runs llm=581 bg=357 | preempt local=0 remote=426 guard=12 | migr llm=510 bg=248 | kick_idle=0
+[scx_llm]   llm cpu= 325.5% wait n=581      avg=  1334.1us p50<=   524.3us p99<=   8388.6us
+[scx_llm]   bg  cpu=  70.1% wait n=357      avg= 11835.2us p50<= 16777.2us p99<=  33554.4us
+[scx_llm] runs llm=711 bg=384 | preempt local=3 remote=404 guard=39 | migr llm=606 bg=280 | kick_idle=0
+[scx_llm]   llm cpu= 371.2% wait n=711      avg=  1412.3us p50<=   524.3us p99<=   8388.6us
+[scx_llm]   bg  cpu=  77.1% wait n=384      avg= 12493.9us p50<= 16777.2us p99<=  33554.4us
+[scx_llm] runs llm=523 bg=287 | preempt local=1 remote=326 guard=30 | migr llm=458 bg=213 | kick_idle=0
+[scx_llm]   llm cpu= 278.5% wait n=523      avg=  1438.4us p50<=   524.3us p99<=   8388.6us
+[scx_llm]   bg  cpu=  62.9% wait n=287      avg= 12684.1us p50<= 16777.2us p99<=  33554.4us
+[scx_llm] runs llm=607 bg=331 | preempt local=2 remote=342 guard=49 | migr llm=529 bg=240 | kick_idle=0
+[scx_llm]   llm cpu= 326.5% wait n=607      avg=  1426.6us p50<=   524.3us p99<=   8388.6us
+[scx_llm]   bg  cpu=  69.3% wait n=331      avg= 12398.1us p50<= 16777.2us p99<=  33554.4us
+[scx_llm] runs llm=721 bg=392 | preempt local=1 remote=406 guard=101 | migr llm=621 bg=292 | kick_idle=0
+[scx_llm]   llm cpu= 326.2% wait n=721      avg=  1447.9us p50<=   524.3us p99<=   8388.6us
+[scx_llm]   bg  cpu=  69.0% wait n=392      avg= 13221.6us p50<= 16777.2us p99<=  33554.4us
+[scx_llm] runs llm=616 bg=405 | preempt local=0 remote=465 guard=0 | migr llm=527 bg=291 | kick_idle=0
+[scx_llm]   llm cpu= 334.7% wait n=616      avg=  1392.5us p50<=   524.3us p99<=   8388.6us
+[scx_llm]   bg  cpu=  81.1% wait n=405      avg= 10546.1us p50<= 16777.2us p99<=  33554.4us
+[scx_llm] runs llm=590 bg=341 | preempt local=2 remote=387 guard=8 | migr llm=511 bg=262 | kick_idle=0
+[scx_llm]   llm cpu= 312.4% wait n=590      avg=  1289.1us p50<=   524.3us p99<=   8388.6us
+[scx_llm]   bg  cpu=  64.0% wait n=341      avg= 11875.4us p50<= 16777.2us p99<=  33554.4us
+[scx_llm] runs llm=807 bg=431 | preempt local=3 remote=459 guard=46 | migr llm=687 bg=331 | kick_idle=0
+[scx_llm]   llm cpu= 406.8% wait n=807      avg=  1316.8us p50<=   524.3us p99<=   8388.6us
+[scx_llm]   bg  cpu=  83.0% wait n=431      avg= 12082.2us p50<= 16777.2us p99<=  33554.4us
+[scx_llm] runs llm=494 bg=273 | preempt local=2 remote=293 guard=27 | migr llm=432 bg=194 | kick_idle=0
+[scx_llm]   llm cpu= 261.6% wait n=494      avg=  1371.8us p50<=   524.3us p99<=   8388.6us
+[scx_llm]   bg  cpu=  54.7% wait n=273      avg= 12478.5us p50<= 16777.2us p99<=  33554.4us
+[scx_llm] runs llm=592 bg=321 | preempt local=2 remote=361 guard=27 | migr llm=521 bg=243 | kick_idle=0
+[scx_llm]   llm cpu= 312.2% wait n=592      avg=  1380.6us p50<=   524.3us p99<=   8388.6us
+[scx_llm]   bg  cpu=  65.7% wait n=321      avg= 12167.8us p50<= 16777.2us p99<=  33554.4us
+[scx_llm] runs llm=679 bg=391 | preempt local=0 remote=408 guard=107 | migr llm=591 bg=282 | kick_idle=0
+[scx_llm]   llm cpu= 325.1% wait n=679      avg=  1483.5us p50<=   524.3us p99<=   8388.6us
+[scx_llm]   bg  cpu=  70.2% wait n=391      avg= 12912.8us p50<= 16777.2us p99<=  33554.4us
+[scx_llm] runs llm=642 bg=377 | preempt local=0 remote=427 guard=15 | migr llm=577 bg=288 | kick_idle=0
+[scx_llm]   llm cpu= 344.1% wait n=642      avg=  1109.6us p50<=   524.3us p99<=   8388.6us
+[scx_llm]   bg  cpu=  61.2% wait n=377      avg= 11820.7us p50<= 16777.2us p99<=  33554.4us
+[scx_llm] runs llm=619 bg=339 | preempt local=1 remote=371 guard=36 | migr llm=541 bg=251 | kick_idle=0
+[scx_llm]   llm cpu= 326.6% wait n=619      avg=  1377.1us p50<=   524.3us p99<=   8388.6us
+[scx_llm]   bg  cpu=  69.7% wait n=339      avg= 12264.5us p50<= 16777.2us p99<=  33554.4us
+[scx_llm] runs llm=593 bg=319 | preempt local=1 remote=329 guard=63 | migr llm=509 bg=232 | kick_idle=0
+[scx_llm]   llm cpu= 316.5% wait n=593      avg=  1455.5us p50<=   524.3us p99<=   8388.6us
+[scx_llm]   bg  cpu=  69.0% wait n=319      avg= 12637.6us p50<= 16777.2us p99<=  33554.4us
+[scx_llm] runs llm=632 bg=347 | preempt local=1 remote=380 guard=36 | migr llm=549 bg=264 | kick_idle=0
+[scx_llm]   llm cpu= 334.6% wait n=632      avg=  1413.4us p50<=   524.3us p99<=   8388.6us
+[scx_llm]   bg  cpu=  72.8% wait n=347      avg= 12335.6us p50<= 16777.2us p99<=  33554.4us
+[scx_llm] runs llm=643 bg=347 | preempt local=2 remote=340 guard=108 | migr llm=560 bg=244 | kick_idle=0
+[scx_llm]   llm cpu= 319.4% wait n=643      avg=  1450.0us p50<=   524.3us p99<=   8388.6us
+[scx_llm]   bg  cpu=  64.0% wait n=347      avg= 14064.2us p50<= 16777.2us p99<=  33554.4us
+[scx_llm] runs llm=635 bg=397 | preempt local=1 remote=462 guard=8 | migr llm=556 bg=300 | kick_idle=0
+[scx_llm]   llm cpu= 330.1% wait n=635      avg=  1224.5us p50<=   524.3us p99<=   8388.6us
+[scx_llm]   bg  cpu=  68.6% wait n=397      avg= 11092.3us p50<= 16777.2us p99<=  33554.4us
+[scx_llm] runs llm=602 bg=335 | preempt local=0 remote=375 guard=38 | migr llm=524 bg=241 | kick_idle=0
+[scx_llm]   llm cpu= 324.2% wait n=602      avg=  1442.1us p50<=   524.3us p99<=   8388.6us
+[scx_llm]   bg  cpu=  73.7% wait n=335      avg= 12305.6us p50<= 16777.2us p99<=  33554.4us
+[scx_llm] runs llm=705 bg=371 | preempt local=0 remote=423 guard=40 | migr llm=605 bg=264 | kick_idle=0
+[scx_llm]   llm cpu= 333.5% wait n=705      avg=  1260.7us p50<=   524.3us p99<=   8388.6us
+[scx_llm]   bg  cpu=  61.6% wait n=371      avg= 12511.2us p50<= 16777.2us p99<=  33554.4us
+[scx_llm] runs llm=657 bg=352 | preempt local=1 remote=396 guard=59 | migr llm=581 bg=267 | kick_idle=0
+[scx_llm]   llm cpu= 318.4% wait n=657      avg=  1504.7us p50<=   524.3us p99<=   8388.6us
+[scx_llm]   bg  cpu=  77.3% wait n=352      avg= 12435.7us p50<= 16777.2us p99<=  33554.4us
+[scx_llm] runs llm=651 bg=328 | preempt local=2 remote=327 guard=110 | migr llm=563 bg=248 | kick_idle=0
+[scx_llm]   llm cpu= 329.9% wait n=651      avg=  1411.0us p50<=   524.3us p99<=   8388.6us
+[scx_llm]   bg  cpu=  64.3% wait n=328      avg= 14170.5us p50<= 16777.2us p99<=  33554.4us
+[scx_llm] runs llm=656 bg=401 | preempt local=0 remote=475 guard=5 | migr llm=574 bg=291 | kick_idle=0
+[scx_llm]   llm cpu= 359.6% wait n=656      avg=  1211.7us p50<=   262.1us p99<=   8388.6us
+[scx_llm]   bg  cpu=  73.8% wait n=401      avg= 11419.7us p50<= 16777.2us p99<=  33554.4us
+[scx_llm] runs llm=544 bg=318 | preempt local=1 remote=353 guard=37 | migr llm=478 bg=231 | kick_idle=0
+[scx_llm]   llm cpu= 291.5% wait n=544      avg=  1386.6us p50<=   524.3us p99<=   8388.6us
+[scx_llm]   bg  cpu=  65.2% wait n=318      avg= 12279.4us p50<= 16777.2us p99<=  33554.4us
+[scx_llm] runs llm=664 bg=357 | preempt local=0 remote=402 guard=37 | migr llm=548 bg=277 | kick_idle=0
+[scx_llm]   llm cpu= 327.1% wait n=664      avg=  1421.3us p50<=   524.3us p99<=   8388.6us
+[scx_llm]   bg  cpu=  72.5% wait n=357      avg= 12007.4us p50<= 16777.2us p99<=  33554.4us
+[scx_llm] runs llm=635 bg=344 | preempt local=3 remote=356 guard=57 | migr llm=552 bg=250 | kick_idle=0
+[scx_llm]   llm cpu= 320.4% wait n=635      avg=  1429.0us p50<=   524.3us p99<=   8388.6us
+[scx_llm]   bg  cpu=  70.3% wait n=344      avg= 12552.0us p50<= 16777.2us p99<=  33554.4us
+[scx_llm] runs llm=654 bg=360 | preempt local=4 remote=397 guard=43 | migr llm=559 bg=269 | kick_idle=0
+[scx_llm]   llm cpu= 329.1% wait n=654      avg=  1343.1us p50<=   524.3us p99<=   8388.6us
+[scx_llm]   bg  cpu=  66.7% wait n=360      avg= 12164.2us p50<= 16777.2us p99<=  33554.4us
+[scx_llm] runs llm=705 bg=390 | preempt local=0 remote=394 guard=112 | migr llm=618 bg=284 | kick_idle=0
+[scx_llm]   llm cpu= 358.5% wait n=705      avg=  1459.2us p50<=   524.3us p99<=   8388.6us
+[scx_llm]   bg  cpu=  74.7% wait n=390      avg= 13143.7us p50<= 16777.2us p99<=  33554.4us
+[scx_llm] runs llm=540 bg=336 | preempt local=0 remote=398 guard=4 | migr llm=470 bg=260 | kick_idle=0
+[scx_llm]   llm cpu= 296.3% wait n=540      avg=  1259.9us p50<=   524.3us p99<=   8388.6us
+[scx_llm]   bg  cpu=  62.2% wait n=336      avg= 11590.7us p50<= 16777.2us p99<=  33554.4us
+[scx_llm] runs llm=649 bg=356 | preempt local=2 remote=386 guard=39 | migr llm=550 bg=260 | kick_idle=0
+[scx_llm]   llm cpu= 341.5% wait n=649      avg=  1219.2us p50<=   524.3us p99<=   8388.6us
+[scx_llm]   bg  cpu=  63.7% wait n=356      avg= 11856.3us p50<= 16777.2us p99<=  33554.4us
+[scx_llm] runs llm=612 bg=335 | preempt local=1 remote=360 guard=42 | migr llm=533 bg=246 | kick_idle=0
+[scx_llm]   llm cpu= 317.1% wait n=612      avg=  1433.2us p50<=   524.3us p99<=   8388.6us
+[scx_llm]   bg  cpu=  69.2% wait n=335      avg= 12104.0us p50<= 16777.2us p99<=  33554.4us
+[scx_llm] runs llm=643 bg=325 | preempt local=2 remote=358 guard=63 | migr llm=556 bg=247 | kick_idle=0
+[scx_llm]   llm cpu= 328.0% wait n=643      avg=  1363.1us p50<=   524.3us p99<=   8388.6us
+[scx_llm]   bg  cpu=  66.8% wait n=325      avg= 13093.0us p50<= 16777.2us p99<=  33554.4us
+[scx_llm] runs llm=694 bg=358 | preempt local=1 remote=366 guard=113 | migr llm=588 bg=271 | kick_idle=0
+[scx_llm]   llm cpu= 342.4% wait n=694      avg=  1562.3us p50<=   524.3us p99<=   8388.6us
+[scx_llm]   bg  cpu=  79.4% wait n=358      avg= 13300.2us p50<= 16777.2us p99<=  33554.4us
+EXIT: unregistered from user space

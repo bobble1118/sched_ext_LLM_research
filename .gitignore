@@ -1,0 +1,8 @@
+# fetched / built by scripts/setup_deps.sh
+third_party/bpftool
+third_party/llama.cpp
+scheds/build/
+.venv/
+models/
+__pycache__/
+results/.vmcmd.*
