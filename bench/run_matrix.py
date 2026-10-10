@@ -112,6 +112,25 @@ def session_cpu_seconds(sid):
     return total / tck
 
 
+def parse_cpus(spec):
+    """CPU set for the whole experiment: "all", "pcores" (one hardware
+    thread per performance core; every core on non-hybrid CPUs) or a list
+    such as "0-7,16"."""
+    if spec == "all":
+        return sorted(os.sched_getaffinity(0))
+    if spec == "pcores":
+        core = Path("/sys/devices/cpu_core/cpus")    # Intel hybrid only
+        cpus = parse_cpus(core.read_text().strip() if core.exists() else "all")
+        topo = "/sys/devices/system/cpu/cpu{}/topology/thread_siblings_list"
+        return [c for c in cpus
+                if parse_cpus(Path(topo.format(c)).read_text().strip())[0] == c]
+    cpus = set()
+    for part in spec.split(","):
+        lo, _, hi = part.partition("-")
+        cpus.update(range(int(lo), int(hi or lo) + 1))
+    return sorted(cpus)
+
+
 def set_autogroup_nice(pid, nice):
     try:
         Path(f"/proc/{pid}/autogroup").write_text(str(nice))
@@ -191,7 +210,7 @@ class Experiment:
 
     # -- background load -------------------------------------------------
     def start_bg(self):
-        n = self.a.bg_jobs or os.cpu_count()
+        n = self.a.bg_jobs or len(self.a.cpus)
         if self.a.bg == "stress":
             cmd = ["stress-ng", "--cpu", str(n), "--cpu-method", "matrixprod",
                    "--quiet"]
@@ -314,20 +333,28 @@ def main():
                     default=str(ROOT / "third_party/llama.cpp/build/bin/llama-server"))
     ap.add_argument("--llama-src", default=str(ROOT / "third_party/llama.cpp"),
                     help="llama.cpp sources, used by the compile background load")
-    ap.add_argument("--threads", type=int, default=os.cpu_count())
+    ap.add_argument("--cpus", default="all",
+                    help='CPUs for llama-server, client and background load: '
+                         '"all", "pcores" (one thread per P-core) or e.g. "0-7"')
+    ap.add_argument("--threads", type=int, default=None, help="default: number of --cpus")
     ap.add_argument("--ctx", type=int, default=4096)
     ap.add_argument("--parallel", type=int, default=4, help="llama-server -np")
     ap.add_argument("--ngl", type=int, default=0, help="layers offloaded to GPU")
     ap.add_argument("--port", type=int, default=8080)
     # background load
     ap.add_argument("--bg", choices=["stress", "compile"], default="stress")
-    ap.add_argument("--bg-jobs", type=int, default=None, help="default: nproc")
+    ap.add_argument("--bg-jobs", type=int, default=None, help="default: number of --cpus")
     ap.add_argument("--bg-warmup", type=float, default=2.0)
     # scheduler
     ap.add_argument("--scx-bin", default=str(ROOT / "scheds/build/scx_llm"))
     ap.add_argument("--scx-args", default="", help="extra args for scx_llm")
     ap.add_argument("--cooldown", type=float, default=2.0)
     args = ap.parse_args()
+    args.cpus = parse_cpus(args.cpus)
+    args.threads = args.threads or len(args.cpus)
+    # inherited by llama-server, the background load and the scheduler loader;
+    # recorded in meta.json through args
+    os.sched_setaffinity(0, args.cpus)
 
     uses_scx = any(SCHEDULERS[s][0] == "scx" for s in args.schedulers)
     if uses_scx and os.geteuid() != 0:

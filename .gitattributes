@@ -1,0 +1,5 @@
+# Scripts must keep LF even when checked out on Windows (bash rejects CRLF).
+* text=auto eol=lf
+*.pdf binary
+*.png binary
+*.csv -text

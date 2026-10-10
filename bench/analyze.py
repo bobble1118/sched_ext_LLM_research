@@ -130,7 +130,8 @@ def main():
              f"`{next((l for l in (meta['llama_server_version'] or '').splitlines() if l.startswith('version')), '?')}`",
              f"- threads={meta['args']['threads']} parallel={meta['args']['parallel']} "
              f"prompt={meta['args']['prompt_tokens']} gen={meta['args']['max_tokens']} "
-             f"reps={meta['args']['reps']} bg={meta['args']['bg']}",
+             f"reps={meta['args']['reps']} bg={meta['args']['bg']} "
+             f"cpus={meta['args'].get('cpus', 'all')}",
              f"- GPU: {meta['gpu'] or 'none'}", "",
              "Values are mean ± 95% CI over repetitions. ITL = inter-token "
              "latency, E2E = end-to-end request latency.", ""]

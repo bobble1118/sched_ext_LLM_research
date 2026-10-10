@@ -71,6 +71,9 @@ if [ $PORTABLE = 1 ]; then
 else
 	CMAKE_OPTS+=(-DGGML_NATIVE=ON)
 fi
+# NVIDIA's CUDA packages install here without touching PATH; the distro's
+# nvidia-cuda-toolkit is too old for RTX 50xx (Blackwell needs CUDA >= 12.8)
+[ -x /usr/local/cuda/bin/nvcc ] && export PATH=$PATH:/usr/local/cuda/bin
 if [ $CUDA = on ] || { [ $CUDA = auto ] && command -v nvcc >/dev/null; }; then
 	CMAKE_OPTS+=(-DGGML_CUDA=ON)
 	echo "building with CUDA"
@@ -85,7 +88,7 @@ python3 -m venv "$ROOT/.venv"
 "$ROOT/.venv/bin/pip" install -q "$TP/llama.cpp/gguf-py"
 
 step "scx_llm"
-if grep -q "struct sched_ext_ops" /sys/kernel/btf/vmlinux 2>/dev/null ||
+if [ -d /sys/kernel/sched_ext ] ||
    [ -n "${VMLINUX_BTF:-}" ]; then
 	make -C "$ROOT/scheds" -j "$(nproc)"
 	echo "built $ROOT/scheds/build/scx_llm"

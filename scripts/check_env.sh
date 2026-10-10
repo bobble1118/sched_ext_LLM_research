@@ -54,6 +54,8 @@ gov=$(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor 2>/dev/null)
 	  warn "governor=$gov; consider: sudo cpupower frequency-set -g performance"; }
 [ "$(cat /sys/devices/system/cpu/smt/active 2>/dev/null)" = 1 ] &&
 	warn "SMT active: use --threads = physical cores and report it"
+[ -d /sys/devices/cpu_atom ] &&
+	warn "hybrid CPU (P-cores: $(cat /sys/devices/cpu_core/cpus), E-cores: $(cat /sys/devices/cpu_atom/cpus)): pin llama.cpp to P-cores and report it"
 ag=$(cat /proc/sys/kernel/sched_autogroup_enabled 2>/dev/null)
 [ "$ag" = 1 ] && warn "autogroup enabled: EEVDF splits CPU per session first (reported in meta.json)"
 
