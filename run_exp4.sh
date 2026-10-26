@@ -61,5 +61,16 @@ for S in 1 300000; do
 		|| fail "spin$S imulti (results/exp4_spin${S}_imulti.log)"
 done
 
+# 2) 8 workers on 8 cores *with* their SMT siblings (16 CPUs; on hybrid CPUs the P-cores):
+#    sched_ext's fixed cost was 18-22% here (~215k LLM migrations/s). Does -S remove it?
+SMT=all
+[ -e /sys/devices/cpu_core/cpus ] && SMT=$(cat /sys/devices/cpu_core/cpus)
+for S in 1 300000; do
+	say "spin$S smt start (cpus $SMT)"
+	$PY --cpus "$SMT" --threads 8 --omp-spin $S --schedulers eevdf eevdf_rt scx_llm scx_llm_sticky \
+		--scenarios single multi --reps 3 \
+		--out results/exp4_smt_spin$S > results/exp4_smt_spin$S.log 2>&1 || fail "spin$S smt (results/exp4_smt_spin$S.log)"
+done
+
 say "DONE"
 echo "exit=0 $(date -u +%FT%TZ)" > results/exp4_DONE
