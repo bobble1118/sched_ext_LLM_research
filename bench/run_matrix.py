@@ -361,7 +361,7 @@ class Experiment:
             # effective values as llama-server sees them
             "libgomp": cmd_out(["dpkg-query", "-W", "-f=${Version}", "libgomp1"]),
             "omp_env": [l.strip() for l in (cmd_out([self.a.llama_server, "--version"],
-                                                    {"OMP_DISPLAY_ENV": "true"}) or "").splitlines()
+                                                    {"OMP_DISPLAY_ENV": "verbose"}) or "").splitlines()
                         if "SPINCOUNT" in l or "WAIT_POLICY" in l],
             "args": vars(self.a),
         }
