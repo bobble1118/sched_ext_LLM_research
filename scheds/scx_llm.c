@@ -40,6 +40,8 @@ const char help_fmt[] =
 "  -l US      background waiting-time compensation lag in us (default 20000)\n"
 "  -L         disable soft CPU affinity (llm mode)\n"
 "  -P         disable preemption of background tasks\n"
+"  -C         prefer idle SMT cores when kicking idle CPUs\n"
+"  -S         on wakeup, stay on the previous CPU whenever it is idle\n"
 "  -r MS      rescan interval for -c/-g/-p in milliseconds (default 200)\n"
 "  -i MS      statistics print interval in milliseconds (default 1000, 0=off)\n"
 "  -o FILE    write a JSON summary to FILE on exit\n"
@@ -414,7 +416,7 @@ restart:
 		return 1;
 	}
 
-	while ((opt = getopt(argc, argv, "m:p:t:c:g:s:l:LPr:i:o:vh")) != -1) {
+	while ((opt = getopt(argc, argv, "m:p:t:c:g:s:l:LPCSr:i:o:vh")) != -1) {
 		switch (opt) {
 		case 'm':
 			skel->rodata->mode = parse_mode(optarg);
@@ -447,6 +449,12 @@ restart:
 			break;
 		case 'P':
 			skel->rodata->preempt = false;
+			break;
+		case 'C':
+			skel->rodata->idle_core = true;
+			break;
+		case 'S':
+			skel->rodata->sticky = true;
 			break;
 		case 'r':
 			rescan_ms = strtoull(optarg, NULL, 10);

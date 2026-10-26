@@ -48,6 +48,8 @@ const volatile u64 slice_ns = 5ULL * 1000 * 1000;
 const volatile u64 bg_lag_ns = 20ULL * 1000 * 1000;
 const volatile bool locality = true;
 const volatile bool preempt = true;
+const volatile bool idle_core = false;	/* prefer CPUs whose SMT siblings are idle */
+const volatile bool sticky = false;	/* wakeup: keep an idle prev_cpu, even if its sibling is busy */
 
 /*
  * LLM_MODE_PRIO lag: 50x the default bg lag, i.e. strict priority for any
@@ -168,9 +170,18 @@ static u8 task_class(struct task_struct *p, struct task_ctx *tctx)
 	return tctx->cls;
 }
 
+static s32 pick_idle(struct task_struct *p)
+{
+	s32 cpu = -1;
+
+	if (idle_core)
+		cpu = scx_bpf_pick_idle_cpu(p->cpus_ptr, SCX_PICK_IDLE_CORE);
+	return cpu >= 0 ? cpu : scx_bpf_pick_idle_cpu(p->cpus_ptr, 0);
+}
+
 static void kick_idle_cpu(struct task_struct *p)
 {
-	s32 cpu = scx_bpf_pick_idle_cpu(p->cpus_ptr, 0);
+	s32 cpu = pick_idle(p);
 
 	if (cpu >= 0) {
 		scx_bpf_kick_cpu(cpu, SCX_KICK_IDLE);
@@ -214,6 +225,17 @@ s32 BPF_STRUCT_OPS(llm_select_cpu, struct task_struct *p, s32 prev_cpu,
 {
 	bool is_idle = false;
 	s32 cpu;
+
+	/*
+	 * scx_bpf_select_cpu_dfl() moves the task to a fully idle core when
+	 * prev_cpu's SMT sibling is busy; -S stays on an idle prev_cpu instead.
+	 */
+	if (sticky && bpf_cpumask_test_cpu(prev_cpu, p->cpus_ptr) &&
+	    scx_bpf_test_and_clear_cpu_idle(prev_cpu)) {
+		stat_inc(LLM_STAT_DIRECT_IDLE);
+		scx_bpf_dsq_insert(p, SCX_DSQ_LOCAL, slice_ns, 0);
+		return prev_cpu;
+	}
 
 	/* prefers prev_cpu, then an idle core/CPU sharing its LLC */
 	cpu = scx_bpf_select_cpu_dfl(p, prev_cpu, wake_flags, &is_idle);
@@ -284,7 +306,7 @@ void BPF_STRUCT_OPS(llm_enqueue, struct task_struct *p, u64 enq_flags)
 				 slice_ns, deadline, enq_flags);
 
 	if (cls == LLM_CLS_LLM && preempt) {
-		cpu = scx_bpf_pick_idle_cpu(p->cpus_ptr, 0);
+		cpu = pick_idle(p);
 		if (cpu >= 0) {
 			scx_bpf_kick_cpu(cpu, SCX_KICK_IDLE);
 			stat_inc(LLM_STAT_KICK_IDLE);

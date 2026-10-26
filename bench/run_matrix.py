@@ -39,11 +39,17 @@ SCX_SYSFS = Path("/sys/kernel/sched_ext")
 SCHEDULERS = {
     "eevdf":             ("eevdf", []),
     "eevdf_nice":        ("eevdf", ["nice=-10"]),
+    # stronger EEVDF baselines: nice with autogroup off, SCHED_RR, cgroup cpu.weight
+    "eevdf_nice_noag":   ("eevdf", ["nice=-10", "autogroup=0"]),
+    "eevdf_rt":          ("eevdf", ["rt=50"]),
+    "eevdf_cgw":         ("eevdf", ["cgw=10000"]),
     "scx_fifo":          ("scx", ["-m", "fifo"]),
     "scx_prio":          ("scx", ["-m", "prio"]),
     "scx_llm":           ("scx", ["-m", "llm"]),
     "scx_llm_noloc":     ("scx", ["-m", "llm", "-L"]),
     "scx_llm_nopreempt": ("scx", ["-m", "llm", "-P"]),
+    "scx_llm_core":      ("scx", ["-m", "llm", "-C"]),
+    "scx_llm_sticky":    ("scx", ["-m", "llm", "-S"]),
 }
 
 # name -> (concurrency, background load?)
@@ -134,8 +140,39 @@ def parse_cpus(spec):
 def set_autogroup_nice(pid, nice):
     try:
         Path(f"/proc/{pid}/autogroup").write_text(str(nice))
-    except OSError:
-        pass
+    except OSError as e:
+        if nice:
+            log(f"warning: autogroup nice {nice} for pid {pid} failed: {e}")
+
+
+def sched_opt(sched, key):
+    """Value of a "key=N" option of a kernel-scheduler baseline, or None."""
+    return next((int(x.split("=")[1]) for x in SCHEDULERS[sched][1]
+                 if x.startswith(key + "=")), None)
+
+
+AUTOGROUP = Path("/proc/sys/kernel/sched_autogroup_enabled")
+CGROUP = Path("/sys/fs/cgroup")   # cgroup v2 with the cpu controller enabled
+
+
+def cg_setup(weight):
+    """cpu.weight cgroups for the cgw baseline: LLM side vs background side."""
+    for name, w in (("exp_llm", weight), ("exp_bg", 100)):
+        (CGROUP / name).mkdir(exist_ok=True)
+        (CGROUP / name / "cpu.weight").write_text(str(w))
+
+
+def cg_join(name, pid=None):
+    """Move @pid (default: this process) into cgroup @name ("" = root)."""
+    (CGROUP / name / "cgroup.procs").write_text(str(pid or os.getpid()))
+
+
+def cg_teardown():
+    for name in ("exp_llm", "exp_bg"):
+        try:
+            (CGROUP / name).rmdir()
+        except OSError:
+            pass
 
 
 class Experiment:
@@ -145,6 +182,7 @@ class Experiment:
         (self.out / "raw").mkdir(parents=True, exist_ok=True)
         (self.out / "logs").mkdir(parents=True, exist_ok=True)
         self.url = f"http://127.0.0.1:{args.port}"
+        self.cgw = None         # cpu.weight of the LLM cgroup in the current cell
 
     # -- scheduler -------------------------------------------------------
     def start_scheduler(self, name, tag):
@@ -186,9 +224,13 @@ class Experiment:
         cmd = [self.a.llama_server, "-m", self.a.model, "-t", str(self.a.threads),
                "-c", str(self.a.ctx), "-np", str(self.a.parallel),
                "--port", str(self.a.port), "-ngl", str(self.a.ngl)]
+        if self.a.poll is not None:
+            cmd += ["--poll", str(self.a.poll)]
         for s in sargs:
             if s.startswith("nice="):
                 cmd = ["nice", "-n", s.split("=")[1], *cmd]
+            if s.startswith("rt="):
+                cmd = ["chrt", "-r", s.split("=")[1], *cmd]
         logf = open(self.out / "logs" / f"{tag}.server.log", "w")
         proc = subprocess.Popen(cmd, stdout=logf, stderr=subprocess.STDOUT)
         for s in sargs:
@@ -217,9 +259,15 @@ class Experiment:
         else:
             cmd = ["bash", str(ROOT / "bench" / "bg_compile.sh"),
                    self.a.llama_src, str(n)]
+        def preexec():
+            # plain priority whatever the harness runs as; cgw: background cgroup
+            os.setpriority(os.PRIO_PROCESS, 0, 0)
+            os.sched_setscheduler(0, os.SCHED_OTHER, os.sched_param(0))
+            if self.cgw:
+                cg_join("exp_bg")
         proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL,
                                 stderr=subprocess.DEVNULL, start_new_session=True,
-                                preexec_fn=lambda: os.setpriority(os.PRIO_PROCESS, 0, 0))
+                                preexec_fn=preexec)
         time.sleep(self.a.bg_warmup)
         return proc
 
@@ -236,9 +284,20 @@ class Experiment:
                "concurrency": conc, "background": self.a.bg if with_bg else None}
         nice = next((int(x.split("=")[1]) for x in SCHEDULERS[sched][1]
                      if x.startswith("nice=")), 0)
+        rt, cgw, ag = (sched_opt(sched, k) for k in ("rt", "cgw", "autogroup"))
+        ag_prev = None
         try:
             # same priority for the client as for the server it measures
             os.setpriority(os.PRIO_PROCESS, 0, nice)
+            if rt:    # one level above the server: spinning workers must not delay it
+                os.sched_setscheduler(0, os.SCHED_RR, os.sched_param(rt + 1))
+            self.cgw = cgw
+            if cgw:
+                cg_setup(cgw)
+                cg_join("exp_llm")      # client and, by inheritance, llama-server
+            if ag is not None:
+                ag_prev = AUTOGROUP.read_text()
+                AUTOGROUP.write_text(str(ag))
             scx, stats_file = self.start_scheduler(sched, tag)
             server = self.start_server(sched, tag)
             llm_client.run_load(self.url, self.a.warmup, 1, None,
@@ -264,6 +323,11 @@ class Experiment:
             res["scx"] = self.stop_scheduler(scx, stats_file)
             os.setpriority(os.PRIO_PROCESS, 0, 0)
             set_autogroup_nice(os.getpid(), 0)
+            os.sched_setscheduler(0, os.SCHED_OTHER, os.sched_param(0))
+            if cgw:
+                cg_join("")
+            if ag_prev is not None:
+                AUTOGROUP.write_text(ag_prev)
         if res["scx"] is None and scx is not None:
             log(f"warning: no scx stats for {tag}")
         (self.out / "raw" / f"{tag}.json").write_text(json.dumps(res))
@@ -275,9 +339,10 @@ class Experiment:
             + (f" bg_cpu={res['bg_cpu_s']:.1f}s" if "bg_cpu_s" in res else ""))
 
     def meta(self):
-        def cmd_out(cmd):
+        def cmd_out(cmd, env=None):
             try:
-                r = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
+                r = subprocess.run(cmd, capture_output=True, text=True, timeout=30,
+                                   env=env and {**os.environ, **env})
                 return (r.stdout + r.stderr).strip()
             except (OSError, subprocess.TimeoutExpired):
                 return None
@@ -291,6 +356,13 @@ class Experiment:
             "llama_server_version": cmd_out([self.a.llama_server, "--version"]),
             "gpu": cmd_out(["nvidia-smi", "-L"]),
             "sched_autogroup": cmd_out(["cat", "/proc/sys/kernel/sched_autogroup_enabled"]),
+            # libgomp picks its barrier spin count per CPU model (1 on hybrid x86),
+            # which decides whether llama.cpp workers sleep or spin: record the
+            # effective values as llama-server sees them
+            "libgomp": cmd_out(["dpkg-query", "-W", "-f=${Version}", "libgomp1"]),
+            "omp_env": [l.strip() for l in (cmd_out([self.a.llama_server, "--version"],
+                                                    {"OMP_DISPLAY_ENV": "true"}) or "").splitlines()
+                        if "SPINCOUNT" in l or "WAIT_POLICY" in l],
             "args": vars(self.a),
         }
 
@@ -303,6 +375,7 @@ class Experiment:
                 for scenario in self.a.scenarios:
                     self.run_cell(sched, scenario, rep)
                     time.sleep(self.a.cooldown)
+        cg_teardown()
         log(f"done; analyse with: python3 bench/analyze.py {self.out}")
 
 
@@ -340,6 +413,11 @@ def main():
     ap.add_argument("--ctx", type=int, default=4096)
     ap.add_argument("--parallel", type=int, default=4, help="llama-server -np")
     ap.add_argument("--ngl", type=int, default=0, help="layers offloaded to GPU")
+    ap.add_argument("--poll", type=int, default=None,
+                    help="llama-server --poll 0..100 (default: llama.cpp's 50)")
+    ap.add_argument("--omp-spin", type=int, default=None,
+                    help="GOMP_SPINCOUNT for llama-server: 1 = workers sleep at "
+                         "barriers, 300000 = spin (default: libgomp's choice)")
     ap.add_argument("--port", type=int, default=8080)
     # background load
     ap.add_argument("--bg", choices=["stress", "compile"], default="stress")
@@ -355,6 +433,8 @@ def main():
     # inherited by llama-server, the background load and the scheduler loader;
     # recorded in meta.json through args
     os.sched_setaffinity(0, args.cpus)
+    if args.omp_spin is not None:
+        os.environ["GOMP_SPINCOUNT"] = str(args.omp_spin)
 
     uses_scx = any(SCHEDULERS[s][0] == "scx" for s in args.schedulers)
     if uses_scx and os.geteuid() != 0:

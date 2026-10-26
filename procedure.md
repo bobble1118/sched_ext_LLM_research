@@ -153,6 +153,7 @@ llama.cpp 的 worker 執行緒以 barrier 同步：只要一條被遷移或延�
 | `scx_prio` | `-m prio` | 近乎嚴格的類別優先權＋搶占（lag 1 s）；slice 到期同樣留在原 CPU，但不搶回 prev CPU |
 | `scx_llm` | `-m llm` | 完整政策 |
 | `scx_llm_noloc` / `scx_llm_nopreempt` | `-L` / `-P` | 個別機制的消融（`-L` 關閉「搶回 prev CPU」，`-P` 關閉所有對背景任務的搶占） |
+| `scx_llm_core` / `scx_llm_sticky` | `-C` / `-S` | 喚醒時的 CPU 選擇：`-C` 踢閒置 CPU 時偏好整顆閒置的核；`-S` prev CPU 閒置就留在原地（`scx_bpf_select_cpu_dfl` 會因 SMT 兄弟忙碌而換核） |
 
 ---
 
