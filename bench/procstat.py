@@ -109,6 +109,52 @@ def diff_system(before, after):
     }
 
 
+class PlacementSampler:
+    """How often two running threads of @pid share one physical core.
+
+    Every @interval_ms, the CPU of each running (state R) thread is mapped to
+    its core; stacked = running threads - distinct cores. Spinning barrier
+    workers that are never rebalanced can stay stacked on SMT siblings.
+    """
+
+    def __init__(self, pid, interval_ms=20):
+        self.pid, self.interval = pid, interval_ms / 1000
+        self.samples = []
+        self.stop_ev = threading.Event()
+        self.core = {}
+        for d in os.listdir("/sys/devices/system/cpu"):
+            topo = f"/sys/devices/system/cpu/{d}/topology/"
+            if d[3:].isdigit() and os.path.exists(topo):
+                self.core[int(d[3:])] = (_read(topo + "physical_package_id").strip(),
+                                         _read(topo + "core_id").strip())
+        self.thread = threading.Thread(target=self._run, daemon=True)
+
+    def start(self):
+        self.thread.start()
+        return self
+
+    def _run(self):
+        while not self.stop_ev.wait(self.interval):
+            cpus = []
+            for tid in os.listdir(f"/proc/{self.pid}/task"):
+                st = _read(f"/proc/{self.pid}/task/{tid}/stat")
+                if st:
+                    f = st[st.rindex(")") + 2:].split()
+                    if f[0] == "R":
+                        cpus.append(int(f[36]))      # field 39: processor
+            self.samples.append((len(cpus), len({self.core.get(c) for c in cpus})))
+
+    def stop(self):
+        self.stop_ev.set()
+        self.thread.join(timeout=2)
+        if not self.samples:
+            return None
+        n = len(self.samples)
+        return {"running_mean": sum(r for r, _ in self.samples) / n,
+                "stacked_mean": sum(r - c for r, c in self.samples) / n,
+                "samples": n}
+
+
 class GpuSampler:
     """Samples GPU utilisation with nvidia-smi if it is available."""
 

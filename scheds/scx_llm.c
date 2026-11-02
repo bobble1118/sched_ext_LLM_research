@@ -42,6 +42,8 @@ const char help_fmt[] =
 "  -P         disable preemption of background tasks\n"
 "  -C         prefer idle SMT cores when kicking idle CPUs\n"
 "  -S         on wakeup, stay on the previous CPU whenever it is idle\n"
+"  -G PCT[:MS] gang aging: the first PCT%% of every MS ms period (default 50)\n"
+"             runs background tasks on all CPUs at once, instead of -l\n"
 "  -r MS      rescan interval for -c/-g/-p in milliseconds (default 200)\n"
 "  -i MS      statistics print interval in milliseconds (default 1000, 0=off)\n"
 "  -o FILE    write a JSON summary to FILE on exit\n"
@@ -356,6 +358,9 @@ static void write_json(const char *path, struct scx_llm *skel,
 	fprintf(f, "  \"locality\": %s,\n  \"preempt\": %s,\n",
 		skel->rodata->locality ? "true" : "false",
 		skel->rodata->preempt ? "true" : "false");
+	fprintf(f, "  \"gang_period_ns\": %llu,\n  \"gang_bg_ns\": %llu,\n",
+		(unsigned long long)skel->rodata->gang_period_ns,
+		(unsigned long long)skel->rodata->gang_bg_ns);
 	fprintf(f, "  \"duration_s\": %.3f,\n  \"counters\": {", secs);
 	for (i = 0; i < LLM_NR_STATS; i++)
 		fprintf(f, "%s\n    \"%s\": %llu", i ? "," : "", stat_names[i],
@@ -416,7 +421,7 @@ restart:
 		return 1;
 	}
 
-	while ((opt = getopt(argc, argv, "m:p:t:c:g:s:l:LPCSr:i:o:vh")) != -1) {
+	while ((opt = getopt(argc, argv, "m:p:t:c:g:s:l:LPCSG:r:i:o:vh")) != -1) {
 		switch (opt) {
 		case 'm':
 			skel->rodata->mode = parse_mode(optarg);
@@ -456,6 +461,18 @@ restart:
 		case 'S':
 			skel->rodata->sticky = true;
 			break;
+		case 'G': {
+			unsigned int pct = 0, period_ms = 50;
+
+			if (sscanf(optarg, "%u:%u", &pct, &period_ms) < 1 ||
+			    !pct || pct >= 100 || !period_ms) {
+				fprintf(stderr, "invalid -G %s\n", optarg);
+				return 1;
+			}
+			skel->rodata->gang_period_ns = period_ms * 1000000ULL;
+			skel->rodata->gang_bg_ns = period_ms * 10000ULL * pct;
+			break;
+		}
 		case 'r':
 			rescan_ms = strtoull(optarg, NULL, 10);
 			break;

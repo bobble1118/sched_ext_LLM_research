@@ -43,6 +43,7 @@ METRICS = [
     ("sys_cs_per_s", "system cs/s", 1, True),
     ("cpu_util", "CPU util %", 1, None),
     ("bg_cpus", "BG CPUs used", 1, False),
+    ("llm_stacked", "LLM threads stacked on a core", 1, True),
 ]
 
 
@@ -62,6 +63,7 @@ def rep_metrics(r):
         "sys_cs_per_s": r["system"]["ctx_switches_per_s"],
         "cpu_util": r["system"]["cpu_util_pct"],
         "bg_cpus": r["bg_cpu_s"] / wall if "bg_cpu_s" in r else None,
+        "llm_stacked": (r.get("placement") or {}).get("stacked_mean"),
     }
     return m
 

@@ -50,6 +50,14 @@ const volatile bool locality = true;
 const volatile bool preempt = true;
 const volatile bool idle_core = false;	/* prefer CPUs whose SMT siblings are idle */
 const volatile bool sticky = false;	/* wakeup: keep an idle prev_cpu, even if its sibling is busy */
+/*
+ * Gang aging (-G): instead of letting overdue BG tasks preempt single LLM
+ * workers (which stalls every worker at the next barrier), the first
+ * gang_bg_ns of every gang_period_ns belong to BG tasks on all CPUs at once;
+ * the rest of the period is strict LLM priority. 0 = per-task aging.
+ */
+const volatile u64 gang_period_ns = 50ULL * 1000 * 1000;
+const volatile u64 gang_bg_ns = 0;
 
 /*
  * LLM_MODE_PRIO lag: 50x the default bg lag, i.e. strict priority for any
@@ -170,6 +178,26 @@ static u8 task_class(struct task_struct *p, struct task_ctx *tctx)
 	return tctx->cls;
 }
 
+static bool in_bg_window(u64 now)
+{
+	return gang_bg_ns && now % gang_period_ns < gang_bg_ns;
+}
+
+/* Slices end at window edges, so all CPUs switch class together. */
+static u64 task_slice(bool llm, u64 now)
+{
+	u64 pos, left;
+
+	if (!gang_bg_ns)
+		return slice_ns;
+	pos = now % gang_period_ns;
+	if (pos < gang_bg_ns)
+		left = llm ? slice_ns : gang_bg_ns - pos;
+	else
+		left = llm ? gang_period_ns - pos : slice_ns;
+	return left < slice_ns ? left : slice_ns;
+}
+
 static s32 pick_idle(struct task_struct *p)
 {
 	s32 cpu = -1;
@@ -194,7 +222,8 @@ static bool cpu_preemptible(struct task_struct *p, s32 cpu, u64 now)
 {
 	struct cpu_ctx *cctx;
 
-	if (cpu < 0 || !bpf_cpumask_test_cpu(cpu, p->cpus_ptr))
+	if (cpu < 0 || !bpf_cpumask_test_cpu(cpu, p->cpus_ptr) ||
+	    in_bg_window(now))
 		return false;
 	cctx = lookup_cpu_ctx(cpu);
 	if (!cctx || cctx->cls != LLM_CLS_BG)
@@ -220,6 +249,13 @@ static s32 find_preemptible_cpu(struct task_struct *p, u64 now)
 	return -1;
 }
 
+static u64 select_slice(struct task_struct *p)
+{
+	struct task_ctx *tctx = lookup_task_ctx(p);
+
+	return task_slice(tctx && tctx->cls == LLM_CLS_LLM, bpf_ktime_get_ns());
+}
+
 s32 BPF_STRUCT_OPS(llm_select_cpu, struct task_struct *p, s32 prev_cpu,
 		   u64 wake_flags)
 {
@@ -233,7 +269,7 @@ s32 BPF_STRUCT_OPS(llm_select_cpu, struct task_struct *p, s32 prev_cpu,
 	if (sticky && bpf_cpumask_test_cpu(prev_cpu, p->cpus_ptr) &&
 	    scx_bpf_test_and_clear_cpu_idle(prev_cpu)) {
 		stat_inc(LLM_STAT_DIRECT_IDLE);
-		scx_bpf_dsq_insert(p, SCX_DSQ_LOCAL, slice_ns, 0);
+		scx_bpf_dsq_insert(p, SCX_DSQ_LOCAL, select_slice(p), 0);
 		return prev_cpu;
 	}
 
@@ -241,7 +277,7 @@ s32 BPF_STRUCT_OPS(llm_select_cpu, struct task_struct *p, s32 prev_cpu,
 	cpu = scx_bpf_select_cpu_dfl(p, prev_cpu, wake_flags, &is_idle);
 	if (is_idle) {
 		stat_inc(LLM_STAT_DIRECT_IDLE);
-		scx_bpf_dsq_insert(p, SCX_DSQ_LOCAL, slice_ns, 0);
+		scx_bpf_dsq_insert(p, SCX_DSQ_LOCAL, select_slice(p), 0);
 	}
 	return cpu;
 }
@@ -287,7 +323,8 @@ void BPF_STRUCT_OPS(llm_enqueue, struct task_struct *p, u64 enq_flags)
 		cpu = scx_bpf_task_cpu(p);
 		if (preempt && cpu_preemptible(p, cpu, now)) {
 			stat_inc(LLM_STAT_PREEMPT_LOCAL);
-			scx_bpf_dsq_insert(p, SCX_DSQ_LOCAL_ON | cpu, slice_ns,
+			scx_bpf_dsq_insert(p, SCX_DSQ_LOCAL_ON | cpu,
+					   task_slice(true, now),
 					   enq_flags | SCX_ENQ_PREEMPT);
 			return;
 		}
@@ -295,7 +332,7 @@ void BPF_STRUCT_OPS(llm_enqueue, struct task_struct *p, u64 enq_flags)
 
 	if (cls == LLM_CLS_LLM)
 		lag = 0;
-	else if (mode == LLM_MODE_PRIO)
+	else if (mode == LLM_MODE_PRIO || gang_bg_ns)
 		lag = STRICT_LAG_NS;
 	else
 		lag = bg_lag_ns;
@@ -303,7 +340,8 @@ void BPF_STRUCT_OPS(llm_enqueue, struct task_struct *p, u64 enq_flags)
 	wait_start = (tctx && tctx->wait_start) ? tctx->wait_start : now;
 	deadline = wait_start + lag + slice_ns * 100 / p->scx.weight;
 	scx_bpf_dsq_insert_vtime(p, cls == LLM_CLS_LLM ? LLM_DSQ : BG_DSQ,
-				 slice_ns, deadline, enq_flags);
+				 task_slice(cls == LLM_CLS_LLM, now), deadline,
+				 enq_flags);
 
 	if (cls == LLM_CLS_LLM && preempt) {
 		cpu = pick_idle(p);
@@ -326,6 +364,8 @@ void BPF_STRUCT_OPS(llm_enqueue, struct task_struct *p, u64 enq_flags)
 void BPF_STRUCT_OPS(llm_dispatch, s32 cpu, struct task_struct *prev)
 {
 	struct task_ctx *tctx;
+	u64 now = bpf_ktime_get_ns();
+	bool bg_turn = in_bg_window(now) && scx_bpf_dsq_nr_queued(BG_DSQ);
 
 	if (mode == LLM_MODE_FIFO) {
 		scx_bpf_dsq_move_to_local(FIFO_DSQ);
@@ -343,14 +383,15 @@ void BPF_STRUCT_OPS(llm_dispatch, s32 cpu, struct task_struct *prev)
 	 */
 	if (prev && (prev->scx.flags & SCX_TASK_QUEUED) &&
 	    (tctx = lookup_task_ctx(prev)) && tctx->cls == LLM_CLS_LLM &&
-	    !scx_bpf_dsq_nr_queued(LLM_DSQ) && !bg_overdue(bpf_ktime_get_ns())) {
-		prev->scx.slice = slice_ns;
+	    !scx_bpf_dsq_nr_queued(LLM_DSQ) && !bg_overdue(now) && !bg_turn) {
+		prev->scx.slice = task_slice(true, now);
 		stat_inc(LLM_STAT_KEEP_LOCAL);
 		return;
 	}
 
-	/* earliest deadline first across the two class queues */
-	if (time_before(dsq_head_deadline(BG_DSQ), dsq_head_deadline(LLM_DSQ))) {
+	/* earliest deadline first across the two class queues (gang: BG window first) */
+	if (bg_turn ||
+	    time_before(dsq_head_deadline(BG_DSQ), dsq_head_deadline(LLM_DSQ))) {
 		if (!scx_bpf_dsq_move_to_local(BG_DSQ))
 			scx_bpf_dsq_move_to_local(LLM_DSQ);
 	} else {
@@ -400,12 +441,16 @@ void BPF_STRUCT_OPS(llm_running, struct task_struct *p)
 	}
 	tctx->last_cpu = cpu;
 	tctx->run_start = now;
+	/* the slice was fixed when queued; end it at the next window edge */
+	if (gang_bg_ns)
+		p->scx.slice = task_slice(cls == LLM_CLS_LLM, now);
 
 	cctx = lookup_cpu_ctx(cpu);
 	if (cctx) {
 		cctx->cls = cls;
 		/* a BG task that got in through aging keeps the CPU for a slice */
-		if (mode == LLM_MODE_LLM && cls == LLM_CLS_BG && wait >= bg_lag_ns)
+		if (mode == LLM_MODE_LLM && !gang_bg_ns && cls == LLM_CLS_BG &&
+		    wait >= bg_lag_ns)
 			cctx->protect_until = now + slice_ns;
 		else
 			cctx->protect_until = 0;

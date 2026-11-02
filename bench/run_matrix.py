@@ -50,6 +50,11 @@ SCHEDULERS = {
     "scx_llm_nopreempt": ("scx", ["-m", "llm", "-P"]),
     "scx_llm_core":      ("scx", ["-m", "llm", "-C"]),
     "scx_llm_sticky":    ("scx", ["-m", "llm", "-S"]),
+    # aging trade-off: per-task bg lag vs. gang time-division (-G bg%)
+    "scx_llm_lag5":      ("scx", ["-m", "llm", "-l", "5000"]),
+    "scx_llm_lag80":     ("scx", ["-m", "llm", "-l", "80000"]),
+    "scx_llm_gang10":    ("scx", ["-m", "llm", "-G", "10"]),
+    "scx_llm_gang18":    ("scx", ["-m", "llm", "-G", "18"]),
 }
 
 # name -> (concurrency, background load?)
@@ -307,11 +312,13 @@ class Experiment:
                 bg_cpu0 = session_cpu_seconds(bg.pid)
             p0, s0 = procstat.snapshot_process(server.pid), procstat.snapshot_system()
             gpu = procstat.GpuSampler().start()
+            place = procstat.PlacementSampler(server.pid).start()
             load = llm_client.run_load(self.url, n_req, conc, self.a.rate,
                                        self.a.prompt_tokens, self.a.max_tokens,
                                        seed=rep)
             p1, s1 = procstat.snapshot_process(server.pid), procstat.snapshot_system()
             res["gpu"] = gpu.stop()
+            res["placement"] = place.stop()
             if with_bg:
                 res["bg_cpu_s"] = session_cpu_seconds(bg.pid) - bg_cpu0
             res["client"] = load
