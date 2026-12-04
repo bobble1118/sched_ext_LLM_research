@@ -55,14 +55,17 @@ $PY --omp-spin 1 --schedulers eevdf_rt scx_prio scx_llm scx_llm_gang10 scx_llm_g
 	--out results/exp5_aging_spin1 > results/exp5_aging_spin1.log 2>&1 \
 	|| fail "aging spin1 (results/exp5_aging_spin1.log)"
 
-# 2) SMT: 8 workers on 8 cores with their siblings (16 CPUs; P-cores on hybrid CPUs).
+# 2) SMT: one worker per online physical core, with the siblings available (P-cores on
+#    hybrid CPUs; 7 cores since desktop-linux took CPU 4/5 offline on 2026-11-07).
 #    exp4: scx and SCHED_RR lose 9-21% to EEVDF with spinning workers. Hypothesis: without
 #    EEVDF's load balancing, spinning workers stay stacked on SMT siblings (llm_stacked > 0).
 SMT=all
 [ -e /sys/devices/cpu_core/cpus ] && SMT=$(cat /sys/devices/cpu_core/cpus)
+NCORE=$(.venv/bin/python -c 'import sys; sys.path.insert(0, "bench"); import run_matrix as r; print(len(r.parse_cpus("pcores")))') \
+	|| fail "count physical cores"
 for S in 1 300000; do
-	say "spin$S smt start (cpus $SMT)"
-	$PY --cpus "$SMT" --threads 8 --omp-spin $S --schedulers eevdf eevdf_rt scx_llm scx_llm_core \
+	say "spin$S smt start (cpus $SMT, threads $NCORE)"
+	$PY --cpus "$SMT" --threads $NCORE --omp-spin $S --schedulers eevdf eevdf_rt scx_llm scx_llm_core \
 		--scenarios single multi --reps 3 \
 		--out results/exp5_smt_spin$S > results/exp5_smt_spin$S.log 2>&1 || fail "spin$S smt (results/exp5_smt_spin$S.log)"
 done

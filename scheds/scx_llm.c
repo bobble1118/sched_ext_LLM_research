@@ -42,6 +42,8 @@ const char help_fmt[] =
 "  -P         disable preemption of background tasks\n"
 "  -C         prefer idle SMT cores when kicking idle CPUs\n"
 "  -S         on wakeup, stay on the previous CPU whenever it is idle\n"
+"  -R         at slice expiry, move an LLM task off a core shared with another\n"
+"             LLM task to a fully idle core (SMT spread)\n"
 "  -G PCT[:MS] gang aging: the first PCT%% of every MS ms period (default 50)\n"
 "             runs background tasks on all CPUs at once, instead of -l\n"
 "  -r MS      rescan interval for -c/-g/-p in milliseconds (default 200)\n"
@@ -63,7 +65,29 @@ static const char *stat_names[LLM_NR_STATS] = {
 	[LLM_STAT_RUN_BG]		= "run_bg",
 	[LLM_STAT_MIGRATE_LLM]	= "migrate_llm",
 	[LLM_STAT_MIGRATE_BG]	= "migrate_bg",
+	[LLM_STAT_SPREAD]		= "spread",
 };
+
+/* the other hardware thread of each CPU's core, -1 if none (or offline) */
+static void set_smt_siblings(struct scx_llm *skel)
+{
+	char path[96];
+	unsigned int cpu;
+	int a, b;
+	FILE *f;
+
+	for (cpu = 0; cpu < skel->rodata->nr_cpus; cpu++) {
+		skel->rodata->smt_sibling[cpu] = -1;
+		snprintf(path, sizeof(path),
+			 "/sys/devices/system/cpu/cpu%u/topology/thread_siblings_list", cpu);
+		f = fopen(path, "r");
+		if (!f)
+			continue;
+		if (fscanf(f, "%d%*[-,]%d", &a, &b) == 2)
+			skel->rodata->smt_sibling[cpu] = a == (int)cpu ? b : a;
+		fclose(f);
+	}
+}
 
 static const char *mode_names[] = {
 	[LLM_MODE_FIFO] = "fifo", [LLM_MODE_PRIO] = "prio", [LLM_MODE_LLM] = "llm",
@@ -358,6 +382,7 @@ static void write_json(const char *path, struct scx_llm *skel,
 	fprintf(f, "  \"locality\": %s,\n  \"preempt\": %s,\n",
 		skel->rodata->locality ? "true" : "false",
 		skel->rodata->preempt ? "true" : "false");
+	fprintf(f, "  \"spread\": %s,\n", skel->rodata->spread ? "true" : "false");
 	fprintf(f, "  \"gang_period_ns\": %llu,\n  \"gang_bg_ns\": %llu,\n",
 		(unsigned long long)skel->rodata->gang_period_ns,
 		(unsigned long long)skel->rodata->gang_bg_ns);
@@ -420,8 +445,9 @@ restart:
 			skel->rodata->nr_cpus, SCX_LLM_MAX_CPUS);
 		return 1;
 	}
+	set_smt_siblings(skel);
 
-	while ((opt = getopt(argc, argv, "m:p:t:c:g:s:l:LPCSG:r:i:o:vh")) != -1) {
+	while ((opt = getopt(argc, argv, "m:p:t:c:g:s:l:LPCSRG:r:i:o:vh")) != -1) {
 		switch (opt) {
 		case 'm':
 			skel->rodata->mode = parse_mode(optarg);
@@ -461,6 +487,9 @@ restart:
 		case 'S':
 			skel->rodata->sticky = true;
 			break;
+		case 'R':
+			skel->rodata->spread = true;
+			break;
 		case 'G': {
 			unsigned int pct = 0, period_ms = 50;
 
@@ -494,6 +523,13 @@ restart:
 		fprintf(stderr, "slice must be > 0\n");
 		return 1;
 	}
+
+	/*
+	 * Without ENQ_LAST the core keeps a task whose slice expired when
+	 * nothing else is queued, so -R never gets to move it.
+	 */
+	if (skel->rodata->spread)
+		skel->struct_ops.llm_ops->flags |= SCX_OPS_ENQ_LAST;
 
 	SCX_OPS_LOAD(skel, llm_ops, scx_llm, uei);
 	/* populate the class maps before any task is handed to us */

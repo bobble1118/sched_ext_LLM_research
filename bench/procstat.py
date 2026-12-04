@@ -110,11 +110,13 @@ def diff_system(before, after):
 
 
 class PlacementSampler:
-    """How often two running threads of @pid share one physical core.
+    """How often two runnable threads of @pid share one CPU or one core.
 
-    Every @interval_ms, the CPU of each running (state R) thread is mapped to
-    its core; stacked = running threads - distinct cores. Spinning barrier
-    workers that are never rebalanced can stay stacked on SMT siblings.
+    Every @interval_ms, the CPU of each runnable (state R: running or queued)
+    thread is mapped to its core; stacked = runnable threads - distinct cores,
+    which mixes two things: cpu_stacked = threads - distinct CPUs (queued
+    behind each other on one CPU) and smt_shared = distinct CPUs - distinct
+    cores (on SMT siblings of one core).
     """
 
     def __init__(self, pid, interval_ms=20):
@@ -142,7 +144,7 @@ class PlacementSampler:
                     f = st[st.rindex(")") + 2:].split()
                     if f[0] == "R":
                         cpus.append(int(f[36]))      # field 39: processor
-            self.samples.append((len(cpus), len({self.core.get(c) for c in cpus})))
+            self.samples.append((len(cpus), len(set(cpus)), len({self.core.get(c) for c in cpus})))
 
     def stop(self):
         self.stop_ev.set()
@@ -150,8 +152,10 @@ class PlacementSampler:
         if not self.samples:
             return None
         n = len(self.samples)
-        return {"running_mean": sum(r for r, _ in self.samples) / n,
-                "stacked_mean": sum(r - c for r, c in self.samples) / n,
+        return {"running_mean": sum(r for r, _, _ in self.samples) / n,
+                "stacked_mean": sum(r - c for r, _, c in self.samples) / n,
+                "cpu_stacked_mean": sum(r - u for r, u, _ in self.samples) / n,
+                "smt_shared_mean": sum(u - c for _, u, c in self.samples) / n,
                 "samples": n}
 
 

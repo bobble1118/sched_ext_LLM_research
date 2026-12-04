@@ -44,6 +44,8 @@ METRICS = [
     ("cpu_util", "CPU util %", 1, None),
     ("bg_cpus", "BG CPUs used", 1, False),
     ("llm_stacked", "LLM threads stacked on a core", 1, True),
+    ("llm_cpu_stacked", "  of which queued on one CPU", 1, True),
+    ("llm_smt_shared", "  of which on SMT siblings", 1, True),
 ]
 
 
@@ -64,6 +66,8 @@ def rep_metrics(r):
         "cpu_util": r["system"]["cpu_util_pct"],
         "bg_cpus": r["bg_cpu_s"] / wall if "bg_cpu_s" in r else None,
         "llm_stacked": (r.get("placement") or {}).get("stacked_mean"),
+        "llm_cpu_stacked": (r.get("placement") or {}).get("cpu_stacked_mean"),
+        "llm_smt_shared": (r.get("placement") or {}).get("smt_shared_mean"),
     }
     return m
 

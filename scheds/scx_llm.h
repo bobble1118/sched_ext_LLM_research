@@ -32,6 +32,7 @@ enum scx_llm_stat {
 	LLM_STAT_RUN_BG,		/* BG task started running */
 	LLM_STAT_MIGRATE_LLM,	/* LLM task ran on a different CPU than last time */
 	LLM_STAT_MIGRATE_BG,	/* BG task ran on a different CPU than last time */
+	LLM_STAT_SPREAD,		/* -R: LLM task moved off a core shared with another LLM task */
 	LLM_NR_STATS,
 };
 

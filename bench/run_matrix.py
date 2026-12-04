@@ -50,6 +50,7 @@ SCHEDULERS = {
     "scx_llm_nopreempt": ("scx", ["-m", "llm", "-P"]),
     "scx_llm_core":      ("scx", ["-m", "llm", "-C"]),
     "scx_llm_sticky":    ("scx", ["-m", "llm", "-S"]),
+    "scx_llm_spread":    ("scx", ["-m", "llm", "-R"]),
     # aging trade-off: per-task bg lag vs. gang time-division (-G bg%)
     "scx_llm_lag5":      ("scx", ["-m", "llm", "-l", "5000"]),
     "scx_llm_lag80":     ("scx", ["-m", "llm", "-l", "80000"]),

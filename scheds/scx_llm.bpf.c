@@ -51,6 +51,15 @@ const volatile bool preempt = true;
 const volatile bool idle_core = false;	/* prefer CPUs whose SMT siblings are idle */
 const volatile bool sticky = false;	/* wakeup: keep an idle prev_cpu, even if its sibling is busy */
 /*
+ * SMT spread (-R): spinning workers rarely sleep, so wakeup placement never
+ * gets a chance to separate two of them stacked on SMT siblings. At slice
+ * expiry, an LLM task whose sibling CPU also runs an LLM task moves to a
+ * fully idle core if there is one (EEVDF's load balancer does the same).
+ * smt_sibling[] is filled by the loader; -1 = no sibling.
+ */
+const volatile bool spread = false;
+const volatile s32 smt_sibling[SCX_LLM_MAX_CPUS];
+/*
  * Gang aging (-G): instead of letting overdue BG tasks preempt single LLM
  * workers (which stalls every worker at the next barrier), the first
  * gang_bg_ns of every gang_period_ns belong to BG tasks on all CPUs at once;
@@ -235,6 +244,25 @@ static bool cpu_preemptible(struct task_struct *p, s32 cpu, u64 now)
 	return true;
 }
 
+/* -R: does the LLM task @p on @cpu share its core with another LLM task, while a whole core is idle? */
+static bool should_spread(struct task_struct *p, s32 cpu)
+{
+	const struct cpumask *idle_smt;
+	struct cpu_ctx *sctx;
+	s32 sib;
+	bool any;
+
+	if (!spread || cpu < 0 || cpu >= SCX_LLM_MAX_CPUS)
+		return false;
+	sib = smt_sibling[cpu];
+	if (sib < 0 || !(sctx = lookup_cpu_ctx(sib)) || sctx->cls != LLM_CLS_LLM)
+		return false;
+	idle_smt = scx_bpf_get_idle_smtmask();
+	any = bpf_cpumask_intersects(idle_smt, p->cpus_ptr);
+	scx_bpf_put_idle_cpumask(idle_smt);
+	return any;
+}
+
 static s32 find_preemptible_cpu(struct task_struct *p, u64 now)
 {
 	s32 start = scx_bpf_task_cpu(p);
@@ -294,7 +322,10 @@ static u64 dsq_head_deadline(u64 dsq_id)
 /* Would a background task win against an LLM task enqueued @now? */
 static bool bg_overdue(u64 now)
 {
-	return time_before(dsq_head_deadline(BG_DSQ), now + slice_ns);
+	u64 d = dsq_head_deadline(BG_DSQ);
+
+	/* empty queue: (u64)-1 would compare as "before" in time_before() */
+	return d != (u64)-1 && time_before(d, now + slice_ns);
 }
 
 void BPF_STRUCT_OPS(llm_enqueue, struct task_struct *p, u64 enq_flags)
@@ -316,6 +347,32 @@ void BPF_STRUCT_OPS(llm_enqueue, struct task_struct *p, u64 enq_flags)
 	if (mode == LLM_MODE_FIFO) {
 		scx_bpf_dsq_insert(p, FIFO_DSQ, slice_ns, enq_flags);
 		kick_idle_cpu(p);
+		return;
+	}
+
+	if (cls == LLM_CLS_LLM && mode == LLM_MODE_LLM && spread) {
+		cpu = scx_bpf_task_cpu(p);
+		if (should_spread(p, cpu) &&
+		    (cpu = scx_bpf_pick_idle_cpu(p->cpus_ptr, SCX_PICK_IDLE_CORE)) >= 0) {
+			stat_inc(LLM_STAT_SPREAD);
+			scx_bpf_dsq_insert(p, SCX_DSQ_LOCAL_ON | cpu,
+					   task_slice(true, now), enq_flags);
+			scx_bpf_kick_cpu(cpu, SCX_KICK_IDLE);
+			return;
+		}
+	}
+
+	/*
+	 * -R sets SCX_OPS_ENQ_LAST: a task whose slice ran out with nothing
+	 * else to run comes here instead of being kept by the core. Not
+	 * spread above: keep running it here. The CPU has already picked the
+	 * idle task, so kick it or @p waits in the local DSQ until the next
+	 * unrelated event (seen: 1-2 s with NOHZ idle).
+	 */
+	if (enq_flags & SCX_ENQ_LAST) {
+		scx_bpf_dsq_insert(p, SCX_DSQ_LOCAL,
+				   task_slice(cls == LLM_CLS_LLM, now), enq_flags);
+		scx_bpf_kick_cpu(scx_bpf_task_cpu(p), 0);
 		return;
 	}
 
@@ -383,7 +440,8 @@ void BPF_STRUCT_OPS(llm_dispatch, s32 cpu, struct task_struct *prev)
 	 */
 	if (prev && (prev->scx.flags & SCX_TASK_QUEUED) &&
 	    (tctx = lookup_task_ctx(prev)) && tctx->cls == LLM_CLS_LLM &&
-	    !scx_bpf_dsq_nr_queued(LLM_DSQ) && !bg_overdue(now) && !bg_turn) {
+	    !scx_bpf_dsq_nr_queued(LLM_DSQ) && !bg_overdue(now) && !bg_turn &&
+	    !should_spread(prev, cpu)) {
 		prev->scx.slice = task_slice(true, now);
 		stat_inc(LLM_STAT_KEEP_LOCAL);
 		return;
