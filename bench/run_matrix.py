@@ -56,6 +56,7 @@ SCHEDULERS = {
     "scx_llm_lag80":     ("scx", ["-m", "llm", "-l", "80000"]),
     "scx_llm_gang10":    ("scx", ["-m", "llm", "-G", "10"]),
     "scx_llm_gang18":    ("scx", ["-m", "llm", "-G", "18"]),
+    "scx_llm_gang18_spread": ("scx", ["-m", "llm", "-G", "18", "-R"]),
 }
 
 # name -> (concurrency, background load?)
