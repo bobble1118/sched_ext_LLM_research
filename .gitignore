@@ -6,3 +6,4 @@ scheds/build/
 models/
 __pycache__/
 results/.vmcmd.*
+report/node_modules/
